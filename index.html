@@ -592,7 +592,7 @@ BIND.ustawienia=()=>{
   $('#bWipe').onclick=()=>confirmBox('Wszystkie dane z tego urządzenia zostaną usunięte. Bez kopii zapasowej nie da się ich odzyskać.',async()=>{try{await kvSet('vault',null)}catch(e){}location.reload()},'Usuń wszystko');
 };
 async function exportBackup(){
-  const box=await sealWith(KEY,SALT,S);const name='finanse-kopia-'+todayS()+'.json';const data=JSON.stringify(box);
+  const prevB=S.settings.lastBackup;S.settings.lastBackup=new Date().toISOString();const box=await sealWith(KEY,SALT,S);S.settings.lastBackup=prevB;const name='finanse-kopia-'+todayS()+'.json';const data=JSON.stringify(box);
   let ok=false;
   try{const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;if(dl){await dl.save({filename:name,data});ok=true}}catch(e){if(e&&e.code==='declined'){toast('Anulowano zapis kopii');return}}
   if(!ok){try{const u=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);ok=true}catch(e){}}
@@ -600,7 +600,7 @@ async function exportBackup(){
 }
 function importBackup(f){
   f.text().then(txt=>{let box;try{box=JSON.parse(txt)}catch(e){return toast('To nie jest plik kopii')}if(!box||!/finanse/.test(box.app||''))return toast('To nie jest plik kopii tej aplikacji');
-    sheet(`<h2>Odtwórz kopię</h2><p class="small">Kopia z ${esc(String(box.at||'').slice(0,16).replace('T',' '))}. Zastąpi wszystkie obecne dane.</p><div class="field"><label>PIN z dnia kopii</label><input id="rPin" type="password" inputmode="numeric" autocomplete="off"></div><div class="row"><button class="btn alt" data-close>Anuluj</button><button class="btn danger" id="rGo">Odtwórz</button></div>`,el=>el.querySelector('#rGo').onclick=async()=>{try{const data=await openWith(await deriveKey(el.querySelector('#rPin').value,unb64(box.salt)),box);S=data;migrate();save();closeSheet();toast('Odtworzono dane z kopii');rerender()}catch(e){toast('Błędny PIN albo uszkodzony plik')}})});
+    sheet(`<h2>Odtwórz kopię</h2><p class="small">Kopia z ${esc(String(box.at||'').slice(0,16).replace('T',' '))}. Zastąpi wszystkie obecne dane.</p><div class="field"><label>PIN z dnia kopii</label><input id="rPin" type="password" inputmode="numeric" autocomplete="off"></div><div class="row"><button class="btn alt" data-close>Anuluj</button><button class="btn danger" id="rGo">Odtwórz</button></div>`,el=>el.querySelector('#rGo').onclick=async()=>{try{const data=await openWith(await deriveKey(el.querySelector('#rPin').value,unb64(box.salt)),box);S=data;migrate();if(!S.settings.lastBackup&&box.at)S.settings.lastBackup=box.at;save();closeSheet();toast('Odtworzono dane z kopii');rerender()}catch(e){toast('Błędny PIN albo uszkodzony plik')}})});
 }
 
 /* ================= blokada PIN ================= */
